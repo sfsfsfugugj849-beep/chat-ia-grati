@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<title>Mi chat de código</title>
+<style>
+:root{color-scheme:dark;--s:#0c0c0f;--s2:#151519;--l:#24242b;--tx:#ececf1;--mu:#85858f;--ac:#a78bfa}
+*{box-sizing:border-box;margin:0;scrollbar-width:thin;scrollbar-color:var(--l) transparent}
+body{height:100dvh;display:flex;background:#000;color:var(--tx);font:15px/1.65 Figtree,system-ui,sans-serif;overflow:hidden}
+button,textarea{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer;border-radius:10px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+aside{width:260px;background:var(--s);border-right:1px solid var(--l);display:flex;flex-direction:column;padding:14px 10px;gap:14px;transition:translate .22s}
+#nuevo{border:1px solid var(--l);padding:10px 14px;text-align:left;font-weight:600}
+#nuevo:hover,.c:hover,#menu button:hover,.ic:hover,.sug button:hover{background:var(--s2)}
+#lista{flex:1;overflow:auto}
+.c{display:flex;border-radius:10px;color:var(--mu);margin-bottom:2px}
+.c button{padding:8px 10px}
+.c button:first-child{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c button+button{opacity:.45}.c button+button:hover{opacity:1;color:#ff7b86}
+.c.on{background:var(--s2);color:var(--tx);box-shadow:inset 2px 0 var(--ac)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:52px}
+#titulo{color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{display:none;padding:4px 10px;font-size:20px}
+#log{flex:1;overflow:auto;padding:12px 18px 24px}
+.m{max-width:740px;margin:0 auto 24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{display:flex;flex-direction:column;align-items:flex-end}
+.user span{background:var(--s2);border-radius:18px 18px 4px 18px;padding:10px 16px;max-width:85%}
+.code{border:1px solid var(--l);border-radius:12px;overflow:hidden;margin:10px 0;background:var(--s)}
+.code button{display:block;margin-left:auto;padding:5px 12px;font-size:13px;color:var(--mu)}
+pre{padding:4px 14px 14px;overflow:auto;white-space:pre;font:13.5px/1.6 ui-monospace,Consolas,monospace}
+.vacio{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;text-align:center}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.2;letter-spacing:-.02em;font-weight:650}
+.sug{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.sug button{border:1px solid var(--l);padding:8px 14px;color:var(--mu);border-radius:20px}
+footer{padding:0 14px calc(14px + env(safe-area-inset-bottom))}
+#caja{max-width:760px;margin:auto;background:var(--s);border:1px solid var(--l);border-radius:22px;padding:12px;transition:border-color .2s,box-shadow .2s}
+#caja:focus-within{border-color:var(--ac);box-shadow:0 0 34px -10px var(--ac)}
+#txt{display:block;width:100%;resize:none;outline:0;max-height:180px;padding:2px 6px}
+.fila{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px;position:relative}
+#sel{padding:6px 12px;border:1px solid var(--l);font-size:14px;font-weight:600}
+#sel::before,#menu button::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c,var(--ac));margin-right:8px}
+#menu{position:absolute;bottom:46px;right:44px;width:240px;background:var(--s2);border:1px solid var(--l);border-radius:14px;padding:6px;box-shadow:0 14px 40px #000}
+#menu[hidden]{display:none}
+#menu button{width:100%;text-align:left;padding:9px 10px;font-weight:600}
+#menu small{display:block;margin-left:16px;color:var(--mu);font-weight:400}
+#menu button[aria-checked=true]{background:#ffffff0d}
+#enviar{width:36px;height:36px;border-radius:50%;background:var(--ac);color:#000;font-size:19px;font-weight:700}
+@media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:5;translate:-100%;visibility:hidden}body.abierto aside{translate:0;visibility:visible;box-shadow:0 0 0 100vmax #000a}.ic{display:block}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside><button id="nuevo">＋ Nuevo chat</button><div id="lista"></div></aside>
+<main>
+<header><button class="ic" id="abrir" aria-label="Ver chats">☰</button><span id="titulo"></span></header>
+<div id="log"></div>
+<footer><div id="caja"><textarea id="txt" rows="1" placeholder="Pide código, arregla un error…" aria-label="Mensaje"></textarea>
+<div class="fila"><button id="sel" aria-haspopup="true"></button><div id="menu" hidden></div><button id="enviar" aria-label="Enviar">↑</button></div></div></footer>
+</main>
+<script>
+const MODELOS = [
+  {n:"Opus 5.5", c:"#a78bfa", d:"Experto en código", id:"particle-ai/particle-1:free"},
+  {n:"GPT 6.2", c:"#4fd1c5", d:"Código y velocidad", id:"nvidia/nemotron-3.5-lightning:free"}
+];
+const $ = id => document.getElementById(id);
+const leer = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const poner = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const key = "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";
+let chats = leer("or_chats",[]), actual, control;
+
+const guardar = () => poner("or_chats", chats);
+function nuevo(){
+  actual = {t:"Nuevo chat", m:MODELOS[0].id, msgs:[]};
+  chats.unshift(actual); guardar(); pintar();
+}
+function escribir(el, texto){
+  el.textContent = "";
+  texto.split("```").forEach((p,i) => {
+    if (i % 2 === 0) return el.append(p);
+    const codigo = p.replace(/^[\w+-]*\n/, "");
+    const pre = document.createElement("pre"), b = document.createElement("button"), caja = document.createElement("div");
+    caja.className = "code";
+    b.textContent = "Copiar";
+    b.onclick = () => navigator.clipboard.writeText(codigo).then(() => b.textContent = "Copiado");
+    pre.textContent = codigo;
+    caja.append(b, pre); el.append(caja);
+  });
+}
+function burbuja(m){
+  const d = document.createElement("div");
+  d.className = "m " + m.role;
+  if (m.role === "user") { const t = document.createElement("span"); t.textContent = m.content; d.append(t); }
+  else escribir(d, m.content);
+  $("log").append(d);
+  return d;
+}
+function pintar(){
+  $("lista").textContent = "";
+  chats.forEach(c => {
+    const d = document.createElement("div"), a = document.createElement("button"), x = document.createElement("button");
+    d.className = "c" + (c === actual ? " on" : "");
+    a.textContent = c.t; x.textContent = "×"; x.title = "Borrar chat";
+    a.onclick = () => { if (control) return; actual = c; document.body.classList.remove("abierto"); pintar(); };
+    x.onclick = () => {
+      if (control) return;
+      if (x.textContent === "×") { x.textContent = "¿Borrar?"; return; }
+      chats = chats.filter(o => o !== c); guardar();
+      if (c !== actual) return pintar();
+      if (chats.length) { actual = chats[0]; pintar(); } else nuevo();
+    };
+    d.append(a,x); $("lista").append(d);
+  });
+  if (!MODELOS.some(m => m.id === actual.m)) actual.m = MODELOS[0].id;
+  marcar();
+  $("titulo").textContent = actual.t;
+  $("log").textContent = "";
+  actual.msgs.forEach(burbuja);
+  if (!actual.msgs.length) vacio();
+  $("log").scrollTop = $("log").scrollHeight;
+}
+async function enviar(){
+  if (control) return control.abort();
+  const texto = $("txt").value.trim();
+  if (!texto) return;
+  const chat = actual;
+  if (!chat.msgs.length) chat.t = texto.slice(0,40);
+  chat.msgs.push({role:"user", content:texto});
+  $("txt").value = ""; ajustar(); pintar();
+  const r = {role:"assistant", content:""}, el = burbuja(r);
+  el.textContent = "Pensando…";
+  control = new AbortController();
+  $("enviar").textContent = "■"; $("enviar").ariaLabel = "Detener";
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method:"POST",
+      headers:{Authorization:"Bearer " + key, "Content-Type":"application/json"},
+      body:JSON.stringify({models:[chat.m, MODELOS.find(x => x.id !== chat.m).id, "openrouter/free"], messages:chat.msgs, stream:true})
+    });
+    if (!res.ok) throw new Error(res.status === 429 ? "429: modelos gratuitos saturados o límite alcanzado. Espera un minuto; si sigue, se agotó la cuota del día." : res.status + ": " + ((await res.json().catch(() => ({}))).error?.message || res.statusText));
+    const lector = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    const sig = control.signal, parar = () => lector.cancel();
+    if (sig.aborted) parar(); else sig.addEventListener("abort", parar);
+    for (;;) {
+      const {done, value} = await lector.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const lineas = buf.split("\n"); buf = lineas.pop();
+      for (const l of lineas) {
+        if (!l.startsWith("data: ") || l.includes("[DONE]")) continue;
+        const j = JSON.parse(l.slice(6));
+        if (j.error) throw new Error(j.error.message);
+        r.content += j.choices?.[0]?.delta?.content || "";
+      }
+      if (r.content) escribir(el, r.content);
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+    if (!r.content) el.textContent = "Sin respuesta. Prueba otro modelo.";
+  } catch (e) {
+    if (e.name !== "AbortError") el.textContent = (r.content + "\n\nError " + e.message + (e instanceof TypeError ? ". Descarga el archivo y ábrelo en Chrome o Edge: la vista previa bloquea la conexión." : "")).trim();
+  }
+  if (r.content) chat.msgs.push(r);
+  control = null; $("enviar").textContent = "↑"; $("enviar").ariaLabel = "Enviar"; guardar();
+}
+function marcar(){
+  const m = MODELOS.find(x => x.id === actual.m);
+  $("sel").textContent = m.n + " ▾";
+  document.documentElement.style.setProperty("--ac", m.c);
+  [...$("menu").children].forEach((b,i) => b.setAttribute("aria-checked", MODELOS[i] === m));
+}
+function ajustar(){ const t = $("txt"); t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function vacio(){
+  const v = document.createElement("div"), h = document.createElement("h1"), g = document.createElement("div");
+  v.className = "vacio"; g.className = "sug"; h.textContent = "¿Qué vamos a programar?";
+  ["Crea un script de Roblox", "Arregla un error en mi código", "Haz una página web"].forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t;
+    b.onclick = () => { $("txt").value = t + ": "; ajustar(); $("txt").focus(); };
+    g.append(b);
+  });
+  v.append(h, g); $("log").append(v);
+}
+MODELOS.forEach(m => {
+  const b = document.createElement("button"), d = document.createElement("small");
+  b.textContent = m.n; d.textContent = m.d; b.append(d);
+  b.style.setProperty("--c", m.c);
+  b.setAttribute("role", "menuitemradio");
+  b.onclick = () => { actual.m = m.id; guardar(); marcar(); $("menu").hidden = true; };
+  $("menu").append(b);
+});
+$("sel").onclick = () => $("menu").hidden = !$("menu").hidden;
+$("abrir").onclick = () => document.body.classList.toggle("abierto");
+document.addEventListener("click", e => {
+  if (!e.target.closest("#sel, #menu")) $("menu").hidden = true;
+  if (!e.target.closest("aside, #abrir") && e.target.isConnected) document.body.classList.remove("abierto");
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("menu").hidden = true; document.body.classList.remove("abierto"); } });
+$("txt").oninput = ajustar;
+$("nuevo").onclick = () => { if (!control) { nuevo(); document.body.classList.remove("abierto"); } };
+$("enviar").onclick = enviar;
+$("txt").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!control) enviar(); } };
+if (chats.length) { actual = chats[0]; pintar(); } else nuevo();
+</script>
+</body>
+</html>
