@@ -51,10 +51,11 @@ footer{padding:0 14px calc(14px + env(safe-area-inset-bottom))}
 #enviar{width:36px;height:36px;border-radius:50%;background:var(--ac);color:#000;font-size:19px;font-weight:700}
 @media(max-width:700px){aside{position:fixed;inset:0 auto 0 0;z-index:5;translate:-100%;visibility:hidden}body.abierto aside{translate:0;visibility:visible;box-shadow:0 0 0 100vmax #000a}.ic{display:block}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#cambiar{color:var(--mu);text-align:left;padding:8px 10px}
 </style>
 </head>
 <body>
-<aside><button id="nuevo">＋ Nuevo chat</button><div id="lista"></div></aside>
+<aside><button id="nuevo">＋ Nuevo chat</button><div id="lista"></div><button id="cambiar">Cambiar API key</button></aside>
 <main>
 <header><button class="ic" id="abrir" aria-label="Ver chats">☰</button><span id="titulo"></span></header>
 <div id="log"></div>
@@ -69,13 +70,16 @@ const MODELOS = [
 const $ = id => document.getElementById(id);
 const leer = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const poner = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-const key = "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";
-let chats = leer("or_chats",[]), actual, control;
+let key = leer("or_key",""), chats = leer("or_chats",[]), actual, control;
 
 const guardar = () => poner("or_chats", chats);
 function nuevo(){
   actual = {t:"Nuevo chat", m:MODELOS[0].id, msgs:[]};
   chats.unshift(actual); guardar(); pintar();
+}
+function pedirKey(){
+  const k = prompt("Pega tu API key de OpenRouter", key);
+  if (k !== null) { key = k.trim(); poner("or_key", key); }
 }
 function escribir(el, texto){
   el.textContent = "";
@@ -126,6 +130,8 @@ async function enviar(){
   if (control) return control.abort();
   const texto = $("txt").value.trim();
   if (!texto) return;
+  if (!key) pedirKey();
+  if (!key) return;
   const chat = actual;
   if (!chat.msgs.length) chat.t = texto.slice(0,40);
   chat.msgs.push({role:"user", content:texto});
@@ -202,6 +208,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { $("menu").
 $("txt").oninput = ajustar;
 $("nuevo").onclick = () => { if (!control) { nuevo(); document.body.classList.remove("abierto"); } };
 $("enviar").onclick = enviar;
+$("cambiar").onclick = pedirKey;
 $("txt").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!control) enviar(); } };
 if (chats.length) { actual = chats[0]; pintar(); } else nuevo();
 </script>
